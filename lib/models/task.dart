@@ -1,18 +1,25 @@
-import 'package:uuid/uuid.dart';
-
-const uuid = Uuid();
-
+// lib/models/task.dart
 class Task {
-  Task({
-    required this.title,
-    required this.dateTime,
-    required this.imagePath,
-    this.isCompleted = false,
-  }) : id = uuid.v4();
-
   final String id;
   final String title;
-  final DateTime dateTime;
-  final String imagePath; // Ruta de la foto tomada
+  final String description;
+  final DateTime scheduledTime;
   bool isCompleted;
+  String? photoPath;
+  DateTime? completedTime;
+  String? emotion;
+
+  Task({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.scheduledTime,
+    this.isCompleted = false,
+    this.photoPath,
+    this.completedTime,
+    this.emotion,
+  });
 }
+
+// Datos en memoria para fácil acceso entre pantallas
+List<Task> globalTasks = [];

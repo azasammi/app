@@ -1,12 +1,11 @@
-import 'dart:io';
+// lib/screens/add_task_screen.dart
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
-import '../models/task.dart';
+import 'package:appnotis/models/task.dart';
+import 'package:appnotis/services/notification_service.dart';
 
 class AddTaskScreen extends StatefulWidget {
-  const AddTaskScreen({super.key, required this.onAddTask});
-  final void Function(Task task) onAddTask;
+  const AddTaskScreen({super.key});
 
   @override
   State<AddTaskScreen> createState() => _AddTaskScreenState();
@@ -14,114 +13,120 @@ class AddTaskScreen extends StatefulWidget {
 
 class _AddTaskScreenState extends State<AddTaskScreen> {
   final _titleController = TextEditingController();
-  DateTime? _selectedDate;
-  TimeOfDay? _selectedTime;
-  File? _pickedImage;
+  final _descController = TextEditingController();
+  DateTime _selectedDate = DateTime.now();
+  TimeOfDay _selectedTime = TimeOfDay.now();
 
-  void _presentDatePicker() async {
-    final now = DateTime.now();
-    final pickedDate = await showDatePicker(
-      context: context,
-      initialDate: now,
-      firstDate: now,
-      lastDate: DateTime(now.year + 5),
-    );
-    setState(() => _selectedDate = pickedDate);
-  }
+  void _saveTask() {
+    if (_titleController.text.isEmpty) return;
 
-  void _presentTimePicker() async {
-    final pickedTime = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.now(),
-    );
-    setState(() => _selectedTime = pickedTime);
-  }
-
-  void _takePicture() async {
-    final imagePicker = ImagePicker();
-    final pickedImage = await imagePicker.pickImage(
-      source: ImageSource.camera,
-      maxWidth: 600,
-    );
-    if (pickedImage == null) return;
-    setState(() => _pickedImage = File(pickedImage.path));
-  }
-
-  void _submitTaskData() {
-    if (_titleController.text.trim().isEmpty || _selectedDate == null || _selectedTime == null || _pickedImage == null) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Entrada inválida'),
-          content: const Text('Por favor, asegúrate de ingresar un título, fecha, hora y tomar una foto.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Ok'))
-          ],
-        ),
-      );
-      return;
-    }
-
-    final finalDateTime = DateTime(
-      _selectedDate!.year, _selectedDate!.month, _selectedDate!.day,
-      _selectedTime!.hour, _selectedTime!.minute,
+    final scheduledDateTime = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+      _selectedTime.hour,
+      _selectedTime.minute,
     );
 
-    widget.onAddTask(Task(
+    final newTask = Task(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
       title: _titleController.text,
-      dateTime: finalDateTime,
-      imagePath: _pickedImage!.path,
-    ));
+      description: _descController.text,
+      scheduledTime: scheduledDateTime,
+    );
+
+    globalTasks.add(newTask);
+
+    // Programar notificación
+    NotificationService.scheduleNotification(
+      id: newTask.id.hashCode,
+      title: '¡Hora de tu tarea!',
+      body: 'Recuerda hacer: ${newTask.title}',
+      scheduledTime: scheduledDateTime,
+    );
+
     Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: _titleController,
-            decoration: const InputDecoration(labelText: 'Título de la tarea'),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: Text(_selectedDate == null 
-                  ? 'Sin fecha' 
-                  : DateFormat.yMd().format(_selectedDate!)),
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        title: const Text('Nueva Tarea', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _titleController,
+              decoration: InputDecoration(
+                labelText: 'Título de la tarea',
+                prefixIcon: const Icon(Icons.title),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
               ),
-              IconButton(onPressed: _presentDatePicker, icon: const Icon(Icons.calendar_month)),
-              Expanded(
-                child: Text(_selectedTime == null 
-                  ? 'Sin hora' 
-                  : _selectedTime!.format(context)),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _descController,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: 'Descripción / Detalles',
+                prefixIcon: const Icon(Icons.description),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
               ),
-              IconButton(onPressed: _presentTimePicker, icon: const Icon(Icons.schedule)),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Container(
-            height: 150,
-            decoration: BoxDecoration(border: Border.all(color: Colors.grey)),
-            child: _pickedImage != null 
-              ? Image.file(_pickedImage!, fit: BoxFit.cover) 
-              : const Center(child: Text('Ninguna foto tomada')),
-          ),
-          TextButton.icon(
-            onPressed: _takePicture, 
-            icon: const Icon(Icons.camera), 
-            label: const Text('Tomar Foto Obligatoria')
-          ),
-          const Spacer(),
-          ElevatedButton(
-            onPressed: _submitTaskData,
-            child: const Text('Guardar Tarea'),
-          )
-        ],
+            ),
+            const SizedBox(height: 30),
+            const Text('¿Cuándo necesitas el recordatorio?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                    icon: const Icon(Icons.calendar_today),
+                    label: Text(DateFormat('dd MMM yyyy').format(_selectedDate)),
+                    onPressed: () async {
+                      final date = await showDatePicker(context: context, initialDate: _selectedDate, firstDate: DateTime.now(), lastDate: DateTime(2100));
+                      if (date != null) setState(() => _selectedDate = date);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                    icon: const Icon(Icons.access_time),
+                    label: Text(_selectedTime.format(context)),
+                    onPressed: () async {
+                      final time = await showTimePicker(context: context, initialTime: _selectedTime);
+                      if (time != null) setState(() => _selectedTime = time);
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 40),
+            SizedBox(
+              width: double.infinity,
+              height: 56,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  elevation: 2,
+                ),
+                onPressed: _saveTask,
+                child: const Text('Guardar y Programar', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
